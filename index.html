@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>micro:bit PIN Tastenfeld</title>
+<meta name="theme-color" content="#172554">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PIN">
+<style>
+* { box-sizing: border-box; }
+html, body { overscroll-behavior: none; }
+body {
+  margin: 0; min-height: 100vh; min-height: 100dvh;
+  font-family: system-ui, Arial, sans-serif;
+  background: linear-gradient(135deg, #172554, #2563eb);
+  display: flex; justify-content: center; align-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  color: #fff; -webkit-user-select: none; user-select: none;
+}
+.app {
+  width: 100%; max-width: 380px; background: #fff; color: #1e293b;
+  border-radius: 24px; padding: 25px; text-align: center;
+  box-shadow: 0 15px 40px rgba(0,0,0,.3);
+}
+h1 { font-size: 24px; margin: 5px 0; }
+.subtitle { color: #64748b; font-size: 14px; margin-bottom: 22px; }
+#connectBtn {
+  width: 100%; padding: 13px; border: none; border-radius: 12px;
+  background: #2563eb; color: #fff; font-size: 16px; font-weight: bold;
+  cursor: pointer; margin-bottom: 12px;
+}
+#connectBtn.connected { background: #16a34a; }
+.connection-status { font-size: 13px; color: #64748b; margin-bottom: 25px; }
+.status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; margin-right: 6px; }
+.status-dot.connected { background: #22c55e; }
+.pin-label { font-size: 14px; font-weight: bold; color: #475569; margin-bottom: 12px; }
+.pin-display { display: flex; justify-content: center; gap: 16px; margin-bottom: 25px; }
+.pin-digit {
+  width: 48px; height: 55px; border: 2px solid #cbd5e1; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 27px; font-weight: bold; color: #2563eb; background: #f8fafc;
+}
+.pin-digit.filled { border-color: #2563eb; background: #eff6ff; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+.key {
+  height: 65px; border: none; border-radius: 14px; background: #f1f5f9; color: #1e293b;
+  font-size: 25px; font-weight: bold; cursor: pointer;
+  transition: background .15s, transform .1s;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.key:active { background: #bfdbfe; transform: scale(.95); }
+.key.special { background: #e2e8f0; font-size: 16px; }
+.key.enter { background: #16a34a; color: #fff; font-size: 16px; width: 100%; height: 55px; border-radius: 12px; }
+.key.enter:active { background: #15803d; }
+#message { min-height: 38px; font-size: 14px; color: #64748b; margin-top: 8px; line-height: 1.4; }
+#message.success { color: #16a34a; }
+#message.error { color: #dc2626; }
+.footer { font-size: 11px; color: #94a3b8; margin-top: 15px; }
+button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 400px) {
+  body { padding-left: 10px; padding-right: 10px; }
+  .app { padding: 20px 16px; }
+  .keypad { gap: 9px; }
+  .key { height: 60px; }
+  .pin-display { gap: 12px; }
+  .pin-digit { width: 44px; height: 52px; }
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <h1>🔐 PIN Tastenfeld</h1>
+  <div class="subtitle">für micro:bit Controller</div>
+
+  <button id="connectBtn">VERBINDEN MIT MICRO:BIT</button>
+  <div class="connection-status">
+    <span id="statusDot" class="status-dot"></span>
+    <span id="statusText">Nicht verbunden</span>
+  </div>
+
+  <div class="pin-label">Gib deinen 4-stelligen Code ein</div>
+  <div class="pin-display">
+    <div class="pin-digit" id="digit0"></div>
+    <div class="pin-digit" id="digit1"></div>
+    <div class="pin-digit" id="digit2"></div>
+    <div class="pin-digit" id="digit3"></div>
+  </div>
+
+  <div class="keypad">
+    <button class="key" data-key="1">1</button>
+    <button class="key" data-key="2">2</button>
+    <button class="key" data-key="3">3</button>
+    <button class="key" data-key="4">4</button>
+    <button class="key" data-key="5">5</button>
+    <button class="key" data-key="6">6</button>
+    <button class="key" data-key="7">7</button>
+    <button class="key" data-key="8">8</button>
+    <button class="key" data-key="9">9</button>
+    <button class="key special" id="clearBtn">LÖSCHEN</button>
+    <button class="key" data-key="0">0</button>
+    <button class="key special" id="backBtn">⌫</button>
+  </div>
+
+  <button class="key enter" id="enterBtn">SENDEN ↵</button>
+
+  <div id="message" aria-live="polite">Zum Start mit dem micro:bit verbinden</div>
+  <div class="footer">Drahtlosverbindung mit Bluetooth LE</div>
+</main>
+
+<script>
+const UART_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const UART_TX_CHARACTERISTIC_UUID = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const UART_RX_CHARACTERISTIC_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+let uBitDevice = null;
+let rxCharacteristic = null;
+let pin = "";
+let queue = Promise.resolve();
+
+const connectBtn = document.getElementById("connectBtn");
+const statusDot = document.getElementById("statusDot");
+const statusText = document.getElementById("statusText");
+const message = document.getElementById("message");
+const enterBtn = document.getElementById("enterBtn");
+
+function showMessage(text, type = "") {
+  message.textContent = text;
+  message.className = type;
+}
+
+// Hinweis, falls der Browser kein Web Bluetooth kann (z. B. iOS Safari)
+if (!navigator.bluetooth) {
+  showMessage("Dieser Browser unterstützt kein Web Bluetooth. Nutze Chrome auf Android (oder auf dem iPhone den Browser „Bluefy“).", "error");
+  connectBtn.disabled = true;
+}
+
+connectBtn.addEventListener("click", connectButtonPressed);
+
+async function connectButtonPressed() {
+  if (uBitDevice && uBitDevice.gatt.connected) {
+    uBitDevice.gatt.disconnect();
+    return;
+  }
+  if (!navigator.bluetooth) return;
+
+  try {
+    connectBtn.disabled = true;
+    statusText.textContent = "Verbinde …";
+    showMessage("Suche nach micro:bit …");
+
+    uBitDevice = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: "Calliope mini" }, { namePrefix: "BBC micro:bit" }],
+      optionalServices: [UART_SERVICE_UUID]
+    });
+    uBitDevice.addEventListener("gattserverdisconnected", onDisconnected);
+
+    const server = await uBitDevice.gatt.connect();
+    const service = await server.getPrimaryService(UART_SERVICE_UUID);
+
+    const txCharacteristic = await service.getCharacteristic(UART_TX_CHARACTERISTIC_UUID);
+    await txCharacteristic.startNotifications();
+    txCharacteristic.addEventListener("characteristicvaluechanged", onTxValueChanged);
+
+    rxCharacteristic = await service.getCharacteristic(UART_RX_CHARACTERISTIC_UUID);
+
+    setConnected(true);
+    showMessage("Verbunden! Gib nun deinen 4-stelligen Code ein.", "success");
+  } catch (error) {
+    console.error("Verbindung fehlgeschlagen:", error);
+    if (error.name !== "NotFoundError") {
+      showMessage("Verbindung fehlgeschlagen: " + error.message, "error");
+    } else {
+      showMessage("Kein Gerät ausgewählt.");
+    }
+    if (!uBitDevice || !uBitDevice.gatt.connected) {
+      rxCharacteristic = null;
+      setConnected(false);
+    }
+  } finally {
+    connectBtn.disabled = !navigator.bluetooth;
+  }
+}
+
+function setConnected(connected) {
+  statusDot.classList.toggle("connected", connected);
+  statusText.textContent = connected ? "Verbunden mit " + uBitDevice.name : "Nicht verbunden";
+  connectBtn.textContent = connected ? "TRENNEN" : "VERBINDEN MIT MICRO:BIT";
+  connectBtn.classList.toggle("connected", connected);
+}
+
+function onDisconnected() {
+  rxCharacteristic = null;
+  setConnected(false);
+  showMessage("Bluetooth-Verbindung getrennt. Bitte erneut verbinden.", "error");
+}
+
+async function sendData(data) {
+  if (!rxCharacteristic || !uBitDevice || !uBitDevice.gatt.connected) {
+    showMessage("Bitte erst mit dem micro:bit verbinden.", "error");
+    return false;
+  }
+  try {
+    const bytes = new TextEncoder().encode(data + "\n");
+    await queueGattOperation(() =>
+      rxCharacteristic.writeValueWithoutResponse
+        ? rxCharacteristic.writeValueWithoutResponse(bytes)
+        : rxCharacteristic.writeValue(bytes)
+    );
+    return true;
+  } catch (error) {
+    console.error("Senden fehlgeschlagen:", error);
+    showMessage("Senden fehlgeschlagen: " + error.message, "error");
+    return false;
+  }
+}
+
+function queueGattOperation(operation) {
+  queue = queue.then(operation, operation);
+  return queue;
+}
+
+function onTxValueChanged(event) {
+  const text = new TextDecoder().decode(event.target.value);
+  console.log("Empfangen:", text);
+}
+
+function updateDisplay() {
+  for (let i = 0; i < 4; i++) {
+    const d = document.getElementById("digit" + i);
+    d.textContent = i < pin.length ? "●" : "";
+    d.classList.toggle("filled", i < pin.length);
+  }
+}
+
+function addDigit(digit) {
+  if (pin.length >= 4) return;
+  pin += digit;
+  updateDisplay();
+  showMessage(pin.length === 4
+    ? "PIN vollständig. Drücke SENDEN."
+    : "Noch " + (4 - pin.length) + " Stelle(n).");
+}
+
+function clearPin() {
+  pin = "";
+  updateDisplay();
+  showMessage("Gib deinen 4-stelligen Code ein.");
+}
+
+function deleteDigit() {
+  pin = pin.slice(0, -1);
+  updateDisplay();
+  showMessage("Noch " + (4 - pin.length) + " Stelle(n).");
+}
+
+async function submitPin() {
+  if (pin.length !== 4) {
+    showMessage("Bitte gib genau 4 Ziffern ein.", "error");
+    return;
+  }
+  if (!rxCharacteristic) {
+    showMessage("Bitte erst mit dem micro:bit verbinden.", "error");
+    return;
+  }
+  enterBtn.disabled = true;
+  showMessage("Sende PIN …");
+  const ok = await sendData(pin);
+  enterBtn.disabled = false;
+  if (ok) {
+    clearPin();
+    showMessage("PIN erfolgreich gesendet.", "success");
+  }
+}
+
+document.querySelectorAll("[data-key]").forEach(b =>
+  b.addEventListener("click", () => addDigit(b.dataset.key)));
+document.getElementById("clearBtn").addEventListener("click", clearPin);
+document.getElementById("backBtn").addEventListener("click", deleteDigit);
+enterBtn.addEventListener("click", submitPin);
+
+document.addEventListener("keydown", e => {
+  if (/^[0-9]$/.test(e.key)) addDigit(e.key);
+  else if (e.key === "Backspace") deleteDigit();
+  else if (e.key === "Escape") clearPin();
+  else if (e.key === "Enter") { e.preventDefault(); submitPin(); }
+});
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js").catch(console.error);
+}
+</script>
+</body>
+</html>
